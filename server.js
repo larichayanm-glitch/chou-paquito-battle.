@@ -1,210 +1,165 @@
+
 const express = require("express");
 const cors = require("cors");
 const { google } = require("googleapis");
-const crypto = require("crypto");
 
 const app = express();
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "https://chou-paquito-battle-1.onrender.com"
+  origin: "https://chou-paquito-battle-1.onrender.com"
 }));
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const CLIENT_ID = "833685924332-t7fnojd5ps29h0s8tplqs7pjlunepk9j.apps.googleusercontent.com";
-const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const REDIRECT_URI = process.env.REDIRECT_URI;
 
-const oauth = new google.auth.OAuth2(
-  CLIENT_ID,
-  CLIENT_SECRET,
-  REDIRECT_URI
-);
-
-const youtube = google.youtube({ version: "v3", auth: oauth });
-
-let oauthState = null;
+let youtube = null;
 let liveChatId = null;
-let pageToken = null;
-let pollTimer = null;
-let running = false;
-let seenMessages = new Set();
-let seenVoters = new Set();
+let nextPageToken = null;
+let pollingTimer = null;
+let polling = false;
 
 let battle = {
   chouHP: 1000,
   paquitoHP: 1000,
   chouVotes: 0,
   paquitoVotes: 0,
-  winner: null
+  winner: null,
+  messages: []
 };
+
+const votedUsers = new Set();
 
 app.get("/", (req, res) => {
   res.send("Chou vs Paquito backend is running.");
 });
 
-app.get("/auth", (req, res) => {
-  if (!CLIENT_SECRET || !REDIRECT_URI) {
-    return res.status(500).send("Backend OAuth settings are missing.");
-  }
-
-  oauthState = crypto.randomBytes(24).toString("hex");
-
-  const url = oauth.generateAuthUrl({
-    access_type: "offline",
-    prompt: "consent",
-    scope: ["https://www.googleapis.com/auth/youtube.readonly"],
-    state: oauthState
-  });
-
-  res.redirect(url);
-});
-
-app.get("/oauth2callback", async (req, res) => {
+app.post("/api/connect", async (req, res) => {
   try {
-    if (req.query.state !== oauthState) {
-      return res.status(400).send("Authorization state did not match.");
+    const { accessToken, videoId } = req.body;
+
+    if (!accessToken || !videoId) {
+      return res.status(400).json({
+        error: "Access token and YouTube video ID are required."
+      });
     }
 
-    const { tokens } = await oauth.getToken(req.query.code);
-    oauth.setCredentials(tokens);
-    oauthState = null;
+    const auth = new google.auth.OAuth2();
+    auth.setCredentials({ access_token: accessToken });
 
-    if (tokens.refresh_token) {
-      res.send(
-        "<h2>YouTube authorization successful</h2>" +
-        "<p>Copy this refresh token and save it privately in Render as YOUTUBE_REFRESH_TOKEN.</p>" +
-        "<textarea style='width:95%;height:120px'>" +
-        tokens.refresh_token +
-        "</textarea>"
-      );
-    } else {
-      res.send("Authorized, but Google did not return a refresh token. We may need to reconnect.");
+    youtube = google.youtube({
+      version: "v3",
+      auth
+    });
+
+    const response = await youtube.videos.list({
+      part: ["liveStreamingDetails"],
+      id: [videoId]
+    });
+
+    const details = response.data.items?.[0]?.liveStreamingDetails;
+    liveChatId = details?.activeLiveChatId;
+
+    if (!liveChatId) {
+      return res.status(400).json({
+        error: "No active live chat found. Check that the video is currently live."
+      });
     }
+
+    nextPageToken = null;
+    votedUsers.clear();
+
+    if (pollingTimer) clearTimeout(pollingTimer);
+
+    polling = true;
+    pollChat();
+
+    res.json({
+      success: true,
+      message: "Connected to YouTube live chat."
+    });
+
   } catch (error) {
-    console.error(error);
-    res.status(500).send("YouTube authorization failed. Check the backend logs.");
+    res.status(500).json({
+      error: error.message
+    });
   }
 });
 
-async function findLiveChat() {
-  const result = await youtube.liveBroadcasts.list({
-    part: ["snippet"],
-    broadcastStatus: "active",
-    mine: true,
-    maxResults: 5
-  });
+async function pollChat() {
+  if (!polling || !youtube || !liveChatId) return;
 
-  const broadcast = (result.data.items || []).find(
-    item => item.snippet && item.snippet.liveChatId
-  );
+  try {
+    const response = await youtube.liveChatMessages.list({
+      liveChatId,
+      part: ["snippet", "authorDetails"],
+      maxResults: 200,
+      pageToken: nextPageToken || undefined
+    });
 
-  if (!broadcast) {
-    throw new Error("No active YouTube livestream with live chat was found.");
+    nextPageToken = response.data.nextPageToken;
+
+    for (const item of response.data.items || []) {
+      const message =
+        item.snippet?.displayMessage?.trim().toUpperCase();
+
+      const userId = item.authorDetails?.channelId;
+
+      if (!message || !userId || votedUsers.has(userId)) continue;
+
+      if (message === "!CHOU") {
+        votedUsers.add(userId);
+        battle.chouVotes++;
+        damage("paquito");
+      }
+
+      if (message === "!PAQUITO") {
+        votedUsers.add(userId);
+        battle.paquitoVotes++;
+        damage("chou");
+      }
+    }
+
+    const delay = response.data.pollingIntervalMillis || 5000;
+    pollingTimer = setTimeout(pollChat, delay);
+
+  } catch (error) {
+    console.error("Live chat error:", error.message);
+    pollingTimer = setTimeout(pollChat, 10000);
   }
-
-  return broadcast.snippet.liveChatId;
 }
 
-function applyVote(message) {
-  const author = message.authorDetails?.channelId;
-  const text = (message.snippet?.textMessageDetails?.messageText || "")
-    .trim()
-    .toUpperCase();
+function damage(target) {
+  if (battle.winner) return;
 
-  if (!author || seenVoters.has(author)) return;
-
-  if (text === "!CHOU") {
-    seenVoters.add(author);
-    battle.chouVotes++;
-
-    if (battle.chouVotes % 10 === 0) {
-      battle.paquitoHP = Math.max(0, battle.paquitoHP - 50);
-    }
-  } else if (text === "!PAQUITO") {
-    seenVoters.add(author);
-    battle.paquitoVotes++;
-
-    if (battle.paquitoVotes % 10 === 0) {
-      battle.chouHP = Math.max(0, battle.chouHP - 50);
-    }
+  if (target === "chou") {
+    battle.chouHP = Math.max(0, battle.chouHP - 5);
+  } else {
+    battle.paquitoHP = Math.max(0, battle.paquitoHP - 5);
   }
 
   if (battle.chouHP === 0) battle.winner = "PAQUITO";
   if (battle.paquitoHP === 0) battle.winner = "CHOU";
 }
 
-async function pollChat() {
-  if (!running || !liveChatId) return;
-
-  try {
-    const result = await youtube.liveChatMessages.list({
-      liveChatId,
-      part: ["snippet", "authorDetails"],
-      maxResults: 200,
-      pageToken: pageToken || undefined
-    });
-
-    for (const message of result.data.items || []) {
-      if (seenMessages.has(message.id)) continue;
-      seenMessages.add(message.id);
-      applyVote(message);
-    }
-
-    pageToken = result.data.nextPageToken || pageToken;
-
-    const delay = Math.max(
-      5000,
-      Number(result.data.pollingIntervalMillis || 5000)
-    );
-
-    pollTimer = setTimeout(pollChat, delay);
-  } catch (error) {
-    console.error("Chat polling error:", error.message);
-    pollTimer = setTimeout(pollChat, 10000);
-  }
-}
-
-app.post("/api/start", async (req, res) => {
-  try {
-    if (!oauth.credentials.refresh_token) {
-      if (process.env.YOUTUBE_REFRESH_TOKEN) {
-        oauth.setCredentials({
-          refresh_token: process.env.YOUTUBE_REFRESH_TOKEN
-        });
-      } else {
-        return res.status(401).json({
-          error: "Connect your YouTube account first using /auth."
-        });
-      }
-    }
-
-    if (running) {
-      return res.json({ message: "Battle chat is already running." });
-    }
-
-    liveChatId = await findLiveChat();
-    pageToken = null;
-    running = true;
-    pollChat();
-
-    res.json({ message: "YouTube live chat connected." });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post("/api/stop", (req, res) => {
-  running = false;
-  clearTimeout(pollTimer);
-  res.json({ message: "Chat polling stopped." });
-});
-
-app.get("/api/status", (req, res) => {
+app.get("/api/state", (req, res) => {
   res.json({
-    running,
-    ...battle
+    ...battle,
+    connected: Boolean(youtube && liveChatId)
   });
+});
+
+app.post("/api/reset", (req, res) => {
+  battle = {
+    chouHP: 1000,
+    paquitoHP: 1000,
+    chouVotes: 0,
+    paquitoVotes: 0,
+    winner: null,
+    messages: []
+  };
+
+  votedUsers.clear();
+  res.json({ success: true, battle });
 });
 
 app.listen(PORT, () => {
