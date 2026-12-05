@@ -1,0 +1,17 @@
+{
+  "name": "chou-paquito-battle",
+  "version": "1.0.0",
+  "description": "YouTube Live Chat battle backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "googleapis": "^160.0.0"
+  }
+}
