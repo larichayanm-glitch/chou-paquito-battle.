@@ -7,6 +7,8 @@ const app = express();
 const PORT = process.env.PORT || 10000;
 const FRONTEND_URL = "https://chou-paquito-battle-1.onrender.com";
 const VOTE_COOLDOWN_MS = 5 * 60 * 1000;
+const MIN_POLL_INTERVAL_MS = 45000;
+const RECONNECT_INTERVAL_MS = 5 * 60 * 1000;
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
@@ -29,7 +31,6 @@ function createOAuthClient() {
   );
 }
 
-// Google authorization
 app.get("/auth/google", (req, res) => {
   try {
     const auth = createOAuthClient();
@@ -124,6 +125,17 @@ function createBattle(roundNumber = 1) {
 
 let battle = createBattle();
 
+function isQuotaExceeded(error) {
+  const message = String(error.message || "").toLowerCase();
+  const reason = error.errors?.[0]?.reason || "";
+
+  return (
+    reason === "quotaExceeded" ||
+    message.includes("quota exceeded") ||
+    message.includes("quotaexceeded")
+  );
+}
+
 function stopTimers() {
   if (pollingTimer) clearTimeout(pollingTimer);
   if (eventTimer) clearInterval(eventTimer);
@@ -170,7 +182,6 @@ app.get("/", (req, res) => {
   res.send("Chou vs Paquito battle backend is running.");
 });
 
-// Connect using the saved refresh token, or the old temporary token.
 async function connectToYouTube(videoId, accessToken, resetBattle = true) {
   if (!videoId) {
     throw new Error("YouTube video ID is required.");
@@ -233,7 +244,6 @@ async function connectToYouTube(videoId, accessToken, resetBattle = true) {
   };
 }
 
-// Schedule another connection attempt after a failure.
 function scheduleReconnect() {
   if (!autoReconnectEnabled || !YOUTUBE_VIDEO_ID || reconnectTimer) {
     return;
@@ -249,27 +259,38 @@ function scheduleReconnect() {
 
     try {
       console.log("Attempting to reconnect to YouTube...");
+
       await connectToYouTube(YOUTUBE_VIDEO_ID, null, false);
+
       console.log("YouTube reconnection successful.");
+
     } catch (error) {
       lastError = error.message;
       console.error("Reconnect failed:", error.message);
+
+      if (isQuotaExceeded(error)) {
+        console.error(
+          "YouTube quota exhausted. Automatic retries paused for 15 minutes."
+        );
+
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          scheduleReconnect();
+        }, 15 * 60 * 1000);
+
+        return;
+      }
+
       scheduleReconnect();
     }
-  }, 30000);
+  }, RECONNECT_INTERVAL_MS);
 }
 
-// Manual connection from the battle page.
 app.post("/api/connect", async (req, res) => {
   try {
     const { accessToken, videoId } = req.body;
 
     autoReconnectEnabled = true;
-
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
 
     stopTimers();
 
@@ -277,10 +298,12 @@ app.post("/api/connect", async (req, res) => {
     connected = false;
 
     const result = await connectToYouTube(videoId, accessToken, true);
+
     res.json(result);
 
   } catch (error) {
     lastError = error.message;
+
     console.error("YouTube connection error:", error.message);
 
     res.status(500).json({
@@ -406,7 +429,7 @@ async function pollChat() {
     const response = await youtube.liveChatMessages.list({
       liveChatId,
       part: ["snippet", "authorDetails"],
-      maxResults: 200,
+      maxResults: 2000,
       pageToken: nextPageToken || undefined
     });
 
@@ -431,21 +454,39 @@ async function pollChat() {
       return;
     }
 
-    pollingTimer = setTimeout(
-      pollChat,
-      response.data.pollingIntervalMillis || 5000
+    const youtubeInterval =
+      response.data.pollingIntervalMillis || 5000;
+
+    const nextInterval = Math.max(
+      youtubeInterval,
+      MIN_POLL_INTERVAL_MS
     );
+
+    pollingTimer = setTimeout(pollChat, nextInterval);
 
   } catch (error) {
     lastError = error.message;
+
     console.error("YouTube chat error:", error.message);
+
+    if (isQuotaExceeded(error)) {
+      console.error(
+        "Daily YouTube quota exhausted. Retrying after 15 minutes."
+      );
+
+      polling = false;
+      connected = false;
+
+      scheduleReconnect();
+      return;
+    }
 
     if (error.code === 401 || error.code === 403) {
       scheduleReconnect();
       return;
     }
 
-    pollingTimer = setTimeout(pollChat, 10000);
+    pollingTimer = setTimeout(pollChat, MIN_POLL_INTERVAL_MS);
   }
 }
 
@@ -499,17 +540,23 @@ app.post("/api/next-round", (req, res) => {
 app.listen(PORT, () => {
   console.log(`Battle backend listening on port ${PORT}`);
 
-  // Automatically connect after a Render restart.
   if (GOOGLE_REFRESH_TOKEN && YOUTUBE_VIDEO_ID) {
     console.log("Automatic YouTube connection scheduled.");
 
     setTimeout(async () => {
       try {
         await connectToYouTube(YOUTUBE_VIDEO_ID, null, false);
+
         console.log("Automatic YouTube connection successful.");
+
       } catch (error) {
         lastError = error.message;
-        console.error("Initial YouTube connection failed:", error.message);
+
+        console.error(
+          "Initial YouTube connection failed:",
+          error.message
+        );
+
         scheduleReconnect();
       }
     }, 5000);
