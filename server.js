@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const { google } = require("googleapis");
@@ -6,9 +5,12 @@ const { google } = require("googleapis");
 const app = express();
 const PORT = process.env.PORT || 10000;
 const FRONTEND_URL = "https://chou-paquito-battle-1.onrender.com";
+
 const VOTE_COOLDOWN_MS = 5 * 60 * 1000;
 const MIN_POLL_INTERVAL_MS = 45000;
 const RECONNECT_INTERVAL_MS = 5 * 60 * 1000;
+const OFFLINE_RETRY_MS = 60 * 1000;
+const QUOTA_RETRY_MS = 60 * 60 * 1000;
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
@@ -93,9 +95,11 @@ app.get("/auth/google/callback", async (req, res) => {
 let youtube = null;
 let liveChatId = null;
 let nextPageToken = null;
+
 let pollingTimer = null;
 let eventTimer = null;
 let reconnectTimer = null;
+
 let polling = false;
 let connected = false;
 let autoReconnectEnabled = true;
@@ -125,9 +129,19 @@ function createBattle(roundNumber = 1) {
 
 let battle = createBattle();
 
+function getErrorCode(error) {
+  return error.code || error.response?.status || 0;
+}
+
 function isQuotaExceeded(error) {
   const message = String(error.message || "").toLowerCase();
-  const reason = error.errors?.[0]?.reason || "";
+
+  const errors = [
+    ...(error.errors || []),
+    ...(error.response?.data?.error?.errors || [])
+  ];
+
+  const reason = errors[0]?.reason || "";
 
   return (
     reason === "quotaExceeded" ||
@@ -218,7 +232,7 @@ async function connectToYouTube(videoId, accessToken, resetBattle = true) {
 
   if (!newLiveChatId) {
     throw new Error(
-      "No active live chat found. Make sure your livestream is live."
+      "No active live chat found. The livestream may not be live yet."
     );
   }
 
@@ -244,13 +258,22 @@ async function connectToYouTube(videoId, accessToken, resetBattle = true) {
   };
 }
 
-function scheduleReconnect() {
-  if (!autoReconnectEnabled || !YOUTUBE_VIDEO_ID || reconnectTimer) {
+function scheduleReconnect(delay = RECONNECT_INTERVAL_MS) {
+  if (!autoReconnectEnabled || !GOOGLE_REFRESH_TOKEN || !YOUTUBE_VIDEO_ID) {
     return;
+  }
+
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
   }
 
   connected = false;
   polling = false;
+
+  if (pollingTimer) {
+    clearTimeout(pollingTimer);
+    pollingTimer = null;
+  }
 
   reconnectTimer = setTimeout(async () => {
     reconnectTimer = null;
@@ -266,34 +289,36 @@ function scheduleReconnect() {
 
     } catch (error) {
       lastError = error.message;
-      console.error("Reconnect failed:", error.message);
+
+      console.error("YouTube reconnect failed:", error.message);
 
       if (isQuotaExceeded(error)) {
-        console.error(
-          "YouTube quota exhausted. Automatic retries paused for 15 minutes."
-        );
-
-        reconnectTimer = setTimeout(() => {
-          reconnectTimer = null;
-          scheduleReconnect();
-        }, 15 * 60 * 1000);
-
-        return;
+        console.error("Quota exhausted. Retrying in 60 minutes.");
+        scheduleReconnect(QUOTA_RETRY_MS);
+      } else if (
+        error.message.includes("No active live chat found")
+      ) {
+        console.log("Livestream not active. Checking again in 60 seconds.");
+        scheduleReconnect(OFFLINE_RETRY_MS);
+      } else {
+        scheduleReconnect(RECONNECT_INTERVAL_MS);
       }
-
-      scheduleReconnect();
     }
-  }, RECONNECT_INTERVAL_MS);
+  }, delay);
 }
 
 app.post("/api/connect", async (req, res) => {
   try {
-    const { accessToken, videoId } = req.body;
+    const videoId = req.body?.videoId || YOUTUBE_VIDEO_ID;
+    const accessToken = req.body?.accessToken;
 
     autoReconnectEnabled = true;
 
-    stopTimers();
+    if (pollingTimer) clearTimeout(pollingTimer);
+    if (reconnectTimer) clearTimeout(reconnectTimer);
 
+    pollingTimer = null;
+    reconnectTimer = null;
     polling = false;
     connected = false;
 
@@ -305,6 +330,18 @@ app.post("/api/connect", async (req, res) => {
     lastError = error.message;
 
     console.error("YouTube connection error:", error.message);
+
+    if (GOOGLE_REFRESH_TOKEN && YOUTUBE_VIDEO_ID) {
+      if (isQuotaExceeded(error)) {
+        scheduleReconnect(QUOTA_RETRY_MS);
+      } else if (
+        error.message.includes("No active live chat found")
+      ) {
+        scheduleReconnect(OFFLINE_RETRY_MS);
+      } else {
+        scheduleReconnect(RECONNECT_INTERVAL_MS);
+      }
+    }
 
     res.status(500).json({
       error: error.message
@@ -433,7 +470,7 @@ async function pollChat() {
       pageToken: nextPageToken || undefined
     });
 
-    nextPageToken = response.data.nextPageToken || nextPageToken;
+    nextPageToken = response.data.nextPageToken || null;
 
     for (const item of response.data.items || []) {
       const message = (
@@ -470,19 +507,16 @@ async function pollChat() {
     console.error("YouTube chat error:", error.message);
 
     if (isQuotaExceeded(error)) {
-      console.error(
-        "Daily YouTube quota exhausted. Retrying after 15 minutes."
-      );
+      console.error("Quota exhausted. Pausing for 60 minutes.");
 
-      polling = false;
-      connected = false;
-
-      scheduleReconnect();
+      scheduleReconnect(QUOTA_RETRY_MS);
       return;
     }
 
-    if (error.code === 401 || error.code === 403) {
-      scheduleReconnect();
+    const code = getErrorCode(error);
+
+    if (code === 401 || code === 403 || code === 404) {
+      scheduleReconnect(RECONNECT_INTERVAL_MS);
       return;
     }
 
@@ -502,6 +536,7 @@ function resetRound(nextRound = false) {
 
     if (pollingTimer) clearTimeout(pollingTimer);
 
+    pollingTimer = null;
     pollChat();
   }
 }
@@ -557,7 +592,15 @@ app.listen(PORT, () => {
           error.message
         );
 
-        scheduleReconnect();
+        if (isQuotaExceeded(error)) {
+          scheduleReconnect(QUOTA_RETRY_MS);
+        } else if (
+          error.message.includes("No active live chat found")
+        ) {
+          scheduleReconnect(OFFLINE_RETRY_MS);
+        } else {
+          scheduleReconnect(RECONNECT_INTERVAL_MS);
+        }
       }
     }, 5000);
   } else {
