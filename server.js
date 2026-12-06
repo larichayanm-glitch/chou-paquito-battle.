@@ -7,6 +7,8 @@ const app = express();
 const PORT = process.env.PORT || 10000;
 const FRONTEND_URL = "https://chou-paquito-battle-1.onrender.com";
 
+const VOTE_COOLDOWN = 5 * 60 * 1000;
+
 app.use(cors({ origin: FRONTEND_URL }));
 app.use(express.json());
 
@@ -18,7 +20,8 @@ let eventTimer = null;
 let polling = false;
 let connected = false;
 let lastError = "";
-let votedUsers = new Set();
+
+const userCooldowns = new Map();
 
 function createBattle(roundNumber = 1) {
   return {
@@ -45,6 +48,7 @@ let battle = createBattle();
 function stopTimers() {
   if (pollingTimer) clearTimeout(pollingTimer);
   if (eventTimer) clearInterval(eventTimer);
+
   pollingTimer = null;
   eventTimer = null;
 }
@@ -61,7 +65,10 @@ function startEvents() {
       "RAGE MODE"
     ];
 
-    const event = events[Math.floor(Math.random() * events.length)];
+    const event = events[
+      Math.floor(Math.random() * events.length)
+    ];
+
     battle.currentEvent = event;
 
     if (event === "HEALING SURGE") {
@@ -126,7 +133,9 @@ app.post("/api/connect", async (req, res) => {
     nextPageToken = null;
 
     battle = createBattle(battle.roundNumber || 1);
-    votedUsers.clear();
+
+    // New YouTube connection starts a fresh cooldown session.
+    userCooldowns.clear();
 
     lastError = "";
     polling = true;
@@ -197,13 +206,19 @@ function damage(target, attacker) {
   }
 
   // One comeback shield per battle for the trailing fighter.
-  if (battle.chouHP <= 400 && battle.chouShield === 0 &&
-      battle.paquitoHP > battle.chouHP) {
+  if (
+    battle.chouHP <= 400 &&
+    battle.chouShield === 0 &&
+    battle.paquitoHP > battle.chouHP
+  ) {
     battle.chouShield = 100;
   }
 
-  if (battle.paquitoHP <= 400 && battle.paquitoShield === 0 &&
-      battle.chouHP > battle.paquitoHP) {
+  if (
+    battle.paquitoHP <= 400 &&
+    battle.paquitoShield === 0 &&
+    battle.chouHP > battle.paquitoHP
+  ) {
     battle.paquitoShield = 100;
   }
 
@@ -224,9 +239,17 @@ function recordVote(item, command, attacker, target) {
   const userId = item.authorDetails?.channelId;
   const name = item.authorDetails?.displayName || "Viewer";
 
-  if (!userId || votedUsers.has(userId) || battle.winner) return;
+  if (!userId || battle.winner) return;
 
-  votedUsers.add(userId);
+  const now = Date.now();
+  const lastVote = userCooldowns.get(userId) || 0;
+
+  // Each viewer can vote once every five minutes.
+  // The cooldown applies to both heroes and continues across rounds.
+  if (now - lastVote < VOTE_COOLDOWN) return;
+
+  userCooldowns.set(userId, now);
+
   damage(target, attacker);
 
   battle.recentMessages.unshift({ name, command });
@@ -236,6 +259,7 @@ function recordVote(item, command, attacker, target) {
 
   if (existing) {
     existing.score++;
+    existing.name = name;
   } else {
     battle.leaderboard.push({
       id: userId,
@@ -304,9 +328,9 @@ function resetRound(nextRound = false) {
     ? battle.roundNumber + 1
     : battle.roundNumber;
 
+  // Preserve the YouTube page token and viewer cooldowns.
+  // This prevents old messages from being counted again.
   battle = createBattle(round);
-  votedUsers.clear();
-  nextPageToken = null;
 
   if (connected && youtube && liveChatId) {
     polling = true;
