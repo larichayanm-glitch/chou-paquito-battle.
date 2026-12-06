@@ -5,7 +5,6 @@ const { google } = require("googleapis");
 
 const app = express();
 const PORT = process.env.PORT || 10000;
-
 const FRONTEND_URL = "https://chou-paquito-battle-1.onrender.com";
 
 app.use(cors({ origin: FRONTEND_URL }));
@@ -15,21 +14,71 @@ let youtube = null;
 let liveChatId = null;
 let nextPageToken = null;
 let pollingTimer = null;
+let eventTimer = null;
 let polling = false;
 let connected = false;
 let lastError = "";
+let votedUsers = new Set();
 
-let battle = createBattle();
-const votedUsers = new Set();
-
-function createBattle() {
+function createBattle(roundNumber = 1) {
   return {
+    roundNumber,
     chouHP: 1000,
     paquitoHP: 1000,
     chouVotes: 0,
     paquitoVotes: 0,
-    winner: null
+    chouSpecials: 0,
+    paquitoSpecials: 0,
+    chouShield: 0,
+    paquitoShield: 0,
+    winner: null,
+    currentEvent: "",
+    recentMessages: [],
+    leaderboard: [],
+    lastAction: null,
+    actionId: 0
   };
+}
+
+let battle = createBattle();
+
+function stopTimers() {
+  if (pollingTimer) clearTimeout(pollingTimer);
+  if (eventTimer) clearInterval(eventTimer);
+  pollingTimer = null;
+  eventTimer = null;
+}
+
+function startEvents() {
+  if (eventTimer) clearInterval(eventTimer);
+
+  eventTimer = setInterval(() => {
+    if (!connected || battle.winner) return;
+
+    const events = [
+      "DOUBLE DAMAGE",
+      "HEALING SURGE",
+      "RAGE MODE"
+    ];
+
+    const event = events[Math.floor(Math.random() * events.length)];
+    battle.currentEvent = event;
+
+    if (event === "HEALING SURGE") {
+      if (battle.chouHP < battle.paquitoHP) {
+        battle.chouHP = Math.min(1000, battle.chouHP + 100);
+      } else {
+        battle.paquitoHP = Math.min(1000, battle.paquitoHP + 100);
+      }
+    }
+
+    setTimeout(() => {
+      if (battle.currentEvent === event) {
+        battle.currentEvent = "";
+      }
+    }, 30000);
+
+  }, 90000);
 }
 
 app.get("/", (req, res) => {
@@ -46,8 +95,7 @@ app.post("/api/connect", async (req, res) => {
       });
     }
 
-    if (pollingTimer) clearTimeout(pollingTimer);
-
+    stopTimers();
     polling = false;
     connected = false;
 
@@ -64,12 +112,12 @@ app.post("/api/connect", async (req, res) => {
       id: [videoId]
     });
 
-    const details = response.data.items?.[0]?.liveStreamingDetails;
-    const newLiveChatId = details?.activeLiveChatId;
+    const newLiveChatId =
+      response.data.items?.[0]?.liveStreamingDetails?.activeLiveChatId;
 
     if (!newLiveChatId) {
       return res.status(400).json({
-        error: "No active live chat found. Make sure your YouTube livestream is currently live."
+        error: "No active live chat found. Make sure your livestream is live."
       });
     }
 
@@ -77,13 +125,14 @@ app.post("/api/connect", async (req, res) => {
     liveChatId = newLiveChatId;
     nextPageToken = null;
 
-    battle = createBattle();
+    battle = createBattle(battle.roundNumber || 1);
     votedUsers.clear();
 
     lastError = "";
     polling = true;
     connected = true;
 
+    startEvents();
     pollChat();
 
     res.json({
@@ -100,6 +149,105 @@ app.post("/api/connect", async (req, res) => {
   }
 });
 
+function applyDamage(target, amount) {
+  const shieldKey = target + "Shield";
+  const hpKey = target + "HP";
+
+  const absorbed = Math.min(battle[shieldKey], amount);
+  battle[shieldKey] -= absorbed;
+
+  battle[hpKey] = Math.max(
+    0,
+    battle[hpKey] - (amount - absorbed)
+  );
+}
+
+function damage(target, attacker) {
+  if (battle.winner) return;
+
+  const voteKey = attacker + "Votes";
+  const specialKey = attacker + "Specials";
+
+  battle[voteKey]++;
+
+  let amount = battle.currentEvent === "DOUBLE DAMAGE" ? 10 : 5;
+  let type = "attack";
+
+  if (Math.random() < 0.08) {
+    amount *= 2;
+    type = "critical";
+  }
+
+  if (battle[voteKey] % 100 === 0) {
+    battle[specialKey]++;
+    applyDamage(target, 50);
+    amount += 50;
+    type = "special";
+  } else {
+    applyDamage(target, amount);
+  }
+
+  if (
+    battle.currentEvent === "RAGE MODE" &&
+    battle[voteKey] % 3 === 0
+  ) {
+    applyDamage(target, 10);
+    amount += 10;
+    type = "rage";
+  }
+
+  // One comeback shield per battle for the trailing fighter.
+  if (battle.chouHP <= 400 && battle.chouShield === 0 &&
+      battle.paquitoHP > battle.chouHP) {
+    battle.chouShield = 100;
+  }
+
+  if (battle.paquitoHP <= 400 && battle.paquitoShield === 0 &&
+      battle.chouHP > battle.paquitoHP) {
+    battle.paquitoShield = 100;
+  }
+
+  battle.actionId++;
+
+  battle.lastAction = {
+    id: battle.actionId,
+    attacker,
+    type,
+    damage: amount
+  };
+
+  if (battle.chouHP <= 0) battle.winner = "PAQUITO";
+  if (battle.paquitoHP <= 0) battle.winner = "CHOU";
+}
+
+function recordVote(item, command, attacker, target) {
+  const userId = item.authorDetails?.channelId;
+  const name = item.authorDetails?.displayName || "Viewer";
+
+  if (!userId || votedUsers.has(userId) || battle.winner) return;
+
+  votedUsers.add(userId);
+  damage(target, attacker);
+
+  battle.recentMessages.unshift({ name, command });
+  battle.recentMessages = battle.recentMessages.slice(0, 8);
+
+  const existing = battle.leaderboard.find(v => v.id === userId);
+
+  if (existing) {
+    existing.score++;
+  } else {
+    battle.leaderboard.push({
+      id: userId,
+      name,
+      score: 1
+    });
+  }
+
+  battle.leaderboard.sort((a, b) => b.score - a.score);
+  battle.leaderboard = battle.leaderboard.slice(0, 10);
+}
+
 async function pollChat() {
   if (!polling || !youtube || !liveChatId) return;
 
@@ -115,40 +263,33 @@ async function pollChat() {
 
     for (const item of response.data.items || []) {
       const message = (
-        item.snippet?.displayMessage ||
-        item.snippet?.textMessageDetails?.messageText ||
-        ""
+        item.snippet?.displayMessage || ""
       ).trim().toUpperCase();
 
-      const userId = item.authorDetails?.channelId;
-
-      if (!message || !userId || votedUsers.has(userId)) continue;
-      if (battle.winner) continue;
-
       if (message === "!CHOU") {
-        votedUsers.add(userId);
-        battle.chouVotes++;
-        damage("paquito");
+        recordVote(item, "!CHOU", "chou", "paquito");
       } else if (message === "!PAQUITO") {
-        votedUsers.add(userId);
-        battle.paquitoVotes++;
-        damage("chou");
+        recordVote(item, "!PAQUITO", "paquito", "chou");
       }
     }
 
     lastError = "";
 
-    const delay = response.data.pollingIntervalMillis || 5000;
-    pollingTimer = setTimeout(pollChat, delay);
+    if (battle.winner) {
+      polling = false;
+      return;
+    }
+
+    pollingTimer = setTimeout(
+      pollChat,
+      response.data.pollingIntervalMillis || 5000
+    );
 
   } catch (error) {
     lastError = error.message;
     console.error("YouTube chat error:", error.message);
 
-    if (
-      error.code === 401 ||
-      error.code === 403
-    ) {
+    if (error.code === 401 || error.code === 403) {
       connected = false;
       polling = false;
       return;
@@ -158,19 +299,21 @@ async function pollChat() {
   }
 }
 
-function damage(target) {
-  if (battle.winner) return;
+function resetRound(nextRound = false) {
+  const round = nextRound
+    ? battle.roundNumber + 1
+    : battle.roundNumber;
 
-  if (target === "chou") {
-    battle.chouHP = Math.max(0, battle.chouHP - 5);
-  } else {
-    battle.paquitoHP = Math.max(0, battle.paquitoHP - 5);
-  }
+  battle = createBattle(round);
+  votedUsers.clear();
+  nextPageToken = null;
 
-  if (battle.chouHP === 0) {
-    battle.winner = "PAQUITO";
-  } else if (battle.paquitoHP === 0) {
-    battle.winner = "CHOU";
+  if (connected && youtube && liveChatId) {
+    polling = true;
+
+    if (pollingTimer) clearTimeout(pollingTimer);
+
+    pollChat();
   }
 }
 
@@ -185,23 +328,22 @@ app.get("/api/state", (req, res) => {
 app.post("/api/stop", (req, res) => {
   polling = false;
   connected = false;
-
-  if (pollingTimer) {
-    clearTimeout(pollingTimer);
-    pollingTimer = null;
-  }
-
-  res.json({ success: true, message: "Battle connection stopped." });
-});
-
-app.post("/api/reset", (req, res) => {
-  battle = createBattle();
-  votedUsers.clear();
+  stopTimers();
 
   res.json({
     success: true,
-    battle
+    message: "Battle connection stopped."
   });
+});
+
+app.post("/api/reset", (req, res) => {
+  resetRound(false);
+  res.json({ success: true, battle });
+});
+
+app.post("/api/next-round", (req, res) => {
+  resetRound(true);
+  res.json({ success: true, battle });
 });
 
 app.listen(PORT, () => {
