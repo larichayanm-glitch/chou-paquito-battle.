@@ -3,231 +3,742 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Chou vs Paquito Live Battle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chou vs Paquito | MLBB Arena</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#080716;color:white;font-family:Arial,system-ui,sans-serif}
-.stage{
- width:100%;max-width:520px;aspect-ratio:9/16;margin:auto;
- position:relative;overflow:hidden;
- background:#171027 url("arena.jpg") center center/cover no-repeat;
+* {
+  box-sizing: border-box;
 }
-.stage:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#08071655,transparent 25%,transparent 70%,#08071699);pointer-events:none}
-.top{position:absolute;z-index:2;top:2%;left:4%;right:4%;text-align:center}
-.live{position:absolute;left:0;top:0;background:#e72b46;padding:7px 12px;border-radius:8px;font-weight:900;font-size:12px}
-.brand{font-size:clamp(17px,5vw,27px);font-weight:1000;color:#ffdc91;text-shadow:0 2px 12px #ff9d27;letter-spacing:1px}
-.subtitle{font-size:9px;letter-spacing:3px;color:#ffe5b1;margin-top:3px}
-.hud{position:absolute;z-index:3;top:10%;left:3%;right:3%;display:grid;grid-template-columns:1fr 42px 1fr;align-items:center;gap:5px}
-.side{background:#101426d9;border:2px solid #e4ad4d;border-radius:12px;padding:7px;min-width:0}
-.side.red{border-color:#ff526b}
-.name{font-weight:1000;font-size:clamp(13px,4vw,19px);text-align:center}
-.hptext{text-align:center;font-size:11px;margin:5px 0}
-.track{height:12px;border-radius:20px;background:#080b16;overflow:hidden;border:1px solid #ffffff55}
-.bar{height:100%;width:100%;background:linear-gradient(90deg,#00b957,#b7ff5c);transition:width .5s}
-.red .bar{background:linear-gradient(90deg,#ff294b,#ff9b42)}
-.vs{text-align:center;font-size:27px;font-weight:1000;color:#ffd66c;text-shadow:0 0 15px #ff9d24}
-.arena{
- position:absolute;z-index:1;left:0;right:0;top:23%;height:48%;
- display:flex;align-items:flex-end;justify-content:space-around;
- padding:0 1% 3%;
+
+body {
+  margin: 0;
+  background: #080b18;
+  color: white;
+  font-family: Arial, Helvetica, sans-serif;
 }
-.fighter{width:49%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 12px #000b);transition:transform .22s}
-#chou{transform-origin:bottom center}
-#paquito{transform-origin:bottom center}
-.attack-left{animation:leftAttack .48s ease}
-.attack-right{animation:rightAttack .48s ease}
-.hit{animation:hit .35s ease}
-@keyframes leftAttack{0%{transform:translateX(0)}45%{transform:translateX(35px) rotate(5deg)}100%{transform:translateX(0)}}
-@keyframes rightAttack{0%{transform:translateX(0)}45%{transform:translateX(-35px) rotate(-5deg)}100%{transform:translateX(0)}}
-@keyframes hit{0%,100%{filter:brightness(1)}35%{filter:brightness(3) drop-shadow(0 0 18px red);transform:translateX(12px)}}
-.effect{position:absolute;z-index:5;top:42%;left:50%;transform:translate(-50%,-50%) scale(.5);font-size:clamp(24px,8vw,44px);font-weight:1000;color:#ffe477;text-shadow:0 0 20px #ff3d26;opacity:0;pointer-events:none}
-.effect.show{animation:pop .7s ease}
-@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
-.battleinfo{position:absolute;z-index:3;top:69%;left:5%;right:5%;text-align:center}
-.event{font-weight:1000;color:#ffdc8a;font-size:12px;text-shadow:0 0 10px #ff9c24}
-.prompt{margin-top:8px;font-weight:1000;font-size:clamp(19px,5vw,26px);color:#fff0c9;text-shadow:0 2px 12px #ff9c24}
-.votes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.vote{border:2px solid #37aaff;border-radius:12px;padding:12px 4px;background:linear-gradient(140deg,#092c68dd,#07142de8);box-shadow:0 0 15px #168cff88;font-weight:1000;font-size:clamp(14px,4vw,20px)}
-.vote.red{border-color:#ff4c65;background:linear-gradient(140deg,#661329dd,#210a1ae8);box-shadow:0 0 15px #ff315988}
-.vote small{display:block;font-size:10px;margin-top:4px;letter-spacing:1px}
-.instructions{margin-top:12px;background:#090d20dc;border:1px solid #e4b65b;border-radius:10px;padding:9px;font-size:12px;font-weight:800}
-.instructions b{color:#ffdc79}
-.bottom{position:absolute;z-index:3;bottom:2%;left:4%;right:4%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mini{background:#080d20df;border:1px solid #d5a84f;border-radius:9px;padding:8px;text-align:center;font-size:11px}
-.mini strong{display:block;color:#ffdc85;font-size:17px}
-.winner{display:none;position:absolute;z-index:8;inset:35% 5% auto;background:#100d20f2;border:2px solid #ffda78;border-radius:18px;padding:22px;text-align:center;box-shadow:0 0 35px #ffbd4c}
-.winner h2{color:#ffdf8b;font-size:30px;margin:0 0 8px}
-.connection{max-width:520px;margin:12px auto;padding:12px;background:#11182c;color:white;border:1px solid #56617c;border-radius:12px}
-input,button{width:100%;padding:12px;border-radius:8px;border:0;margin-top:7px}
-input{background:#080d20;color:white;border:1px solid #58678b}
-button{background:#167ed2;color:white;font-weight:900}
-.status{font-size:12px;color:#ffe08b;overflow-wrap:anywhere}
-@media(max-width:360px){.battleinfo{top:68%}.arena{top:24%;height:45%}}
+
+.page {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  min-height: 700px;
+  overflow: hidden;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 24, .55) 0%,
+      rgba(5, 8, 24, .10) 35%,
+      rgba(5, 8, 24, .12) 60%,
+      rgba(5, 8, 24, .82) 100%
+    ),
+    url("./arena.png");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-bottom: 2px solid #d6a94e;
+}
+
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 35%,
+      rgba(3, 5, 18, .28) 100%
+    );
+}
+
+.content {
+  position: relative;
+  z-index: 2;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px 15px;
+}
+
+.topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.live {
+  background: #e9274e;
+  color: white;
+  border-radius: 30px;
+  padding: 8px 13px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 0 18px #e9274e88;
+}
+
+.round {
+  border: 1px solid #e5bd68;
+  background: #15172abf;
+  border-radius: 30px;
+  padding: 7px 12px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe0a0;
+}
+
+h1 {
+  text-align: center;
+  font-size: clamp(25px, 7vw, 38px);
+  line-height: 1;
+  margin: 16px 0 5px;
+  font-weight: 1000;
+  letter-spacing: 1px;
+  text-shadow: 0 3px 12px #000, 0 0 18px #ffcb68;
+}
+
+.subtitle {
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: #f5dfb2;
+  text-shadow: 0 2px 6px #000;
+}
+
+.health-row {
+  display: grid;
+  grid-template-columns: 1fr 34px 1fr;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.health-card {
+  padding: 10px 9px;
+  border: 2px solid #e8b85b;
+  border-radius: 13px;
+  background: rgba(8, 12, 30, .82);
+  box-shadow: 0 4px 18px #0008;
+  text-align: center;
+}
+
+.health-card.paquito {
+  border-color: #ff527b;
+}
+
+.hero-name {
+  font-weight: 1000;
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+
+.hp-number {
+  font-size: 13px;
+  margin: 5px 0 7px;
+  font-weight: 800;
+}
+
+.vs {
+  font-size: 23px;
+  font-weight: 1000;
+  color: #ffdc78;
+  text-align: center;
+  text-shadow: 0 0 12px #ffb82e;
+}
+
+.track {
+  height: 10px;
+  overflow: hidden;
+  background: #080b16;
+  border-radius: 20px;
+  border: 1px solid #ffffff55;
+}
+
+.bar {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #05c779, #b4ff57);
+  transition: width .45s ease;
+}
+
+.paquito .bar {
+  background: linear-gradient(90deg, #ff315d, #ffad4c);
+}
+
+.event {
+  margin-top: auto;
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  text-align: center;
+  border: 1px solid #f3c56e;
+  border-radius: 12px;
+  background: rgba(12, 14, 34, .82);
+  box-shadow: 0 4px 16px #0008;
+}
+
+.event-label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #e9d5a9;
+}
+
+.event-name {
+  color: #ffdc80;
+  font-weight: 1000;
+  font-size: 15px;
+  margin-top: 4px;
+  text-shadow: 0 0 10px #ffbd4b88;
+}
+
+.battle-message {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 1000;
+  letter-spacing: 1px;
+  text-shadow: 0 3px 10px #000, 0 0 16px #ffbd4b;
+  margin: 4px 0 12px;
+}
+
+.vote-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.vote-card {
+  padding: 11px 5px;
+  text-align: center;
+  border-radius: 13px;
+  border: 2px solid #43baff;
+  background: rgba(8, 29, 64, .90);
+  box-shadow: 0 0 15px #1c9fff55;
+}
+
+.vote-card.paquito {
+  border-color: #ff5079;
+  background: rgba(61, 12, 34, .92);
+  box-shadow: 0 0 15px #ff386455;
+}
+
+.vote-card strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.vote-card span {
+  display: block;
+  font-size: 10px;
+  margin-top: 5px;
+  color: #f4e7ca;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.score-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 10px;
+  border: 1px solid #e7bd69;
+  border-radius: 12px;
+  background: rgba(5, 9, 25, .88);
+  overflow: hidden;
+}
+
+.score {
+  text-align: center;
+  padding: 8px 4px;
+}
+
+.score + .score {
+  border-left: 1px solid #e7bd69;
+}
+
+.score-label {
+  font-size: 10px;
+  color: #f2e6d0;
+}
+
+.score-number {
+  color: #ffdc80;
+  font-size: 23px;
+  font-weight: 1000;
+}
+
+.shields {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: #8eeaff;
+  margin-top: 5px;
+}
+
+.winner {
+  display: none;
+  text-align: center;
+  margin-top: 10px;
+  padding: 12px;
+  border: 2px solid #ffda78;
+  border-radius: 12px;
+  background: rgba(44, 28, 10, .94);
+  box-shadow: 0 0 24px #ffca5c88;
+}
+
+.winner h2 {
+  margin: 0 0 8px;
+  color: #ffdf86;
+  font-size: 25px;
+}
+
+.panel {
+  margin: 12px 10px;
+  padding: 15px;
+  border: 1px solid #9c8a66;
+  border-radius: 14px;
+  background: #10172a;
+}
+
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.note {
+  color: #c5d0e8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+input {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #68799d;
+  background: #080d1c;
+  color: white;
+  font-size: 14px;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 9px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .5px;
+  background: linear-gradient(90deg, #147fe0, #35baff);
+}
+
+button.stop {
+  background: #a52e4e;
+}
+
+button.reset {
+  background: #80551b;
+}
+
+.status {
+  color: #ffdb80;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin-bottom: 0;
+}
+
+.winner button {
+  background: linear-gradient(90deg, #9c651b, #e8b54b);
+}
+
+.hit-effect {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%) scale(.5);
+  opacity: 0;
+  pointer-events: none;
+  font-size: 32px;
+  font-weight: 1000;
+  color: #fff2a6;
+  text-shadow: 0 0 10px #ff7b20, 0 0 25px #ff3e27, 2px 3px 4px #000;
+}
+
+.hit-effect.show {
+  animation: impact .75s ease-out;
+}
+
+@keyframes impact {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-12deg); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) rotate(5deg); }
+  65% { opacity: 1; transform: translate(-50%, -65%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(.8); }
+}
+
+.stage.shake {
+  animation: shake .35s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@media (max-width: 360px) {
+  .content { padding: 13px 9px; }
+  .health-row { gap: 4px; }
+  .hero-name { font-size: 14px; }
+  .hp-number { font-size: 11px; }
+  .battle-message { font-size: 17px; }
+}
 </style>
 </head>
+
 <body>
+<div class="page">
 
-<div class="stage">
- <div class="top">
-  <div class="live">● LIVE BATTLE</div>
-  <div class="brand">MOBILE LEGENDS</div>
-  <div class="subtitle">BANG BANG • ARENA SHOWDOWN</div>
- </div>
+  <section class="stage" id="stage">
+    <div class="content">
 
- <div class="hud">
-  <div class="side">
-   <div class="name">CHOU</div>
-   <div class="hptext" id="chouHp">1,000 HP</div>
-   <div class="track"><div class="bar" id="chouBar"></div></div>
-  </div>
-  <div class="vs">VS</div>
-  <div class="side red">
-   <div class="name">PAQUITO</div>
-   <div class="hptext" id="paquitoHp">1,000 HP</div>
-   <div class="track"><div class="bar" id="paquitoBar"></div></div>
-  </div>
- </div>
+      <div class="topline">
+        <div class="live">● LIVE BATTLE</div>
+        <div class="round" id="round">ROUND 1</div>
+      </div>
 
- <div class="arena">
-  <img id="chou" class="fighter" src="chou.jpg" alt="Chou">
-  <img id="paquito" class="fighter" src="paquito.jpg" alt="Paquito">
- </div>
+      <h1>MOBILE LEGENDS</h1>
+      <div class="subtitle">BANG BANG · ARENA SHOWDOWN</div>
 
- <div class="effect" id="effect">POW!</div>
+      <div class="health-row">
+        <div class="health-card">
+          <div class="hero-name">CHOU</div>
+          <div class="hp-number" id="chouHp">1,000 HP</div>
+          <div class="track">
+            <div class="bar" id="chouBar"></div>
+          </div>
+        </div>
 
- <div class="battleinfo">
-  <div class="event" id="eventName">THE BATTLE IS READY</div>
-  <div class="prompt">VOTE TO ATTACK!</div>
-  <div class="votes">
-   <div class="vote">⚡ CHOU<small>TYPE !CHOU</small></div>
-   <div class="vote red">🥊 PAQUITO<small>TYPE !PAQUITO</small></div>
-  </div>
-  <div class="instructions">TYPE <b>!CHOU</b> OR <b>!PAQUITO</b> IN YOUTUBE LIVE CHAT</div>
- </div>
+        <div class="vs">VS</div>
 
- <div class="bottom">
-  <div class="mini">CHOU VOTES<strong id="chouVotes">0</strong></div>
-  <div class="mini">PAQUITO VOTES<strong id="paquitoVotes">0</strong></div>
- </div>
+        <div class="health-card paquito">
+          <div class="hero-name">PAQUITO</div>
+          <div class="hp-number" id="paquitoHp">1,000 HP</div>
+          <div class="track">
+            <div class="bar" id="paquitoBar"></div>
+          </div>
+        </div>
+      </div>
 
- <div class="winner" id="winnerBox">
-  <h2 id="winnerText">CHOU WINS!</h2>
-  <div>ROUND COMPLETE</div>
-  <button onclick="nextRound()">NEXT ROUND</button>
- </div>
-</div>
+      <div class="hit-effect" id="hitEffect">POW!</div>
 
-<div class="connection">
- <strong>YOUTUBE LIVE CONNECTION</strong>
- <input id="videoId" placeholder="Enter active livestream video ID">
- <button onclick="connectYouTube()">CONNECT YOUTUBE LIVE</button>
- <button onclick="stopYouTube()" style="background:#a52c48">DISCONNECT</button>
- <div class="status" id="connectionStatus">Not connected.</div>
+      <div class="event">
+        <div class="event-label">ARENA EVENT</div>
+        <div class="event-name" id="eventName">THE BATTLE IS READY</div>
+      </div>
+
+      <div class="battle-message" id="battleMessage">
+        VOTE TO ATTACK!
+      </div>
+
+      <div class="vote-buttons">
+        <div class="vote-card">
+          <strong>⚡ CHOU</strong>
+          <span>TYPE !CHOU</span>
+        </div>
+
+        <div class="vote-card paquito">
+          <strong>🥊 PAQUITO</strong>
+          <span>TYPE !PAQUITO</span>
+        </div>
+      </div>
+
+      <div class="score-row">
+        <div class="score">
+          <div class="score-label">CHOU VOTES</div>
+          <div class="score-number" id="chouVotes">0</div>
+        </div>
+
+        <div class="score">
+          <div class="score-label">PAQUITO VOTES</div>
+          <div class="score-number" id="paquitoVotes">0</div>
+        </div>
+      </div>
+
+      <div class="shields">
+        <span id="chouShield"></span>
+        <span id="paquitoShield"></span>
+      </div>
+
+      <div class="winner" id="winnerBox">
+        <h2 id="winnerText">CHOU WINS!</h2>
+        <div class="note">ROUND COMPLETE</div>
+        <button onclick="nextRound()">START NEXT ROUND</button>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>YOUTUBE LIVE CONNECTION</h2>
+    <p class="note">
+      Enter the video ID of your active YouTube livestream.
+      Viewers can vote using !CHOU or !PAQUITO in live chat.
+      Each account can vote once every five minutes.
+    </p>
+
+    <input id="videoId" placeholder="YouTube livestream video ID">
+
+    <button onclick="connectYouTube()">CONNECT YOUTUBE LIVE</button>
+    <button class="stop" onclick="stopYouTube()">DISCONNECT</button>
+
+    <p class="status" id="connectionStatus">Not connected.</p>
+  </section>
+
+  <section class="panel">
+    <h2>ARCADE CONTROLS</h2>
+    <p class="note">
+      Reset the current round or start the next round without
+      disconnecting your YouTube livestream.
+    </p>
+
+    <button class="reset" onclick="resetBattle()">RESET ROUND</button>
+  </section>
+
 </div>
 
 <script>
-const BACKEND='https://chou-paquito-battle-1-to-chou-paquito.onrender.com';
-const CLIENT_ID='833685924332-t7fnojd5ps29h0s8tplqs7pjlunepk9j.apps.googleusercontent.com';
-const SCOPE='https://www.googleapis.com/auth/youtube.readonly';
-let stateTimer=null,refreshTimer=null,lastActionId=0,lastWinner=null;
+const BACKEND =
+  "https://chou-paquito-battle-1-to-chou-paquito.onrender.com";
 
-function status(t){document.getElementById('connectionStatus').textContent=t;}
+const CLIENT_ID =
+  "833685924332-t7fnojd5ps29h0s8tplqs7pjlunepk9j.apps.googleusercontent.com";
 
-function connectYouTube(){
- const videoId=document.getElementById('videoId').value.trim();
- if(!videoId){status('Enter your livestream video ID first.');return;}
- if(!window.google||!google.accounts){status('Google sign-in is loading. Try again shortly.');return;}
- const client=google.accounts.oauth2.initTokenClient({
-  client_id:CLIENT_ID,scope:SCOPE,
-  callback:async r=>{
-   if(r.error||!r.access_token){status('Google authorization failed.');return;}
-   await connectBackend(r.access_token,videoId);
+const SCOPE =
+  "https://www.googleapis.com/auth/youtube.readonly";
+
+let stateTimer = null;
+let refreshTimer = null;
+let lastWinner = null;
+let lastActionId = 0;
+
+function status(message) {
+  document.getElementById("connectionStatus").textContent = message;
+}
+
+function connectYouTube() {
+  const videoId = document.getElementById("videoId").value.trim();
+
+  if (!videoId) {
+    status("Enter your livestream video ID first.");
+    return;
   }
- });
- client.requestAccessToken({prompt:'consent'});
-}
 
-async function connectBackend(accessToken,videoId){
- try{
-  status('Connecting to YouTube live chat...');
-  const r=await fetch(BACKEND+'/api/connect',{
-   method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({accessToken,videoId})
+  if (!window.google || !google.accounts) {
+    status("Google sign-in is loading. Try again shortly.");
+    return;
+  }
+
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPE,
+
+    callback: async response => {
+      if (response.error || !response.access_token) {
+        status("Google authorization failed: " +
+          (response.error || "No access token."));
+        return;
+      }
+
+      await connectBackend(response.access_token, videoId);
+    }
   });
-  const d=await r.json();
-  if(!r.ok)throw Error(d.error||'Connection failed.');
-  status('Connected. Reading live chat votes.');
-  startUpdates();
-  clearTimeout(refreshTimer);
-  refreshTimer=setTimeout(()=>status('Access token may have expired. Reconnect.'),50*60*1000);
- }catch(e){status(e.message);}
+
+  client.requestAccessToken({ prompt: "consent" });
 }
 
-function startUpdates(){
- if(stateTimer)clearInterval(stateTimer);
- updateState();
- stateTimer=setInterval(updateState,2000);
+async function connectBackend(accessToken, videoId) {
+  try {
+    status("Connecting to YouTube live chat...");
+
+    const response = await fetch(BACKEND + "/api/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken, videoId })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Connection failed.");
+    }
+
+    status("Connected. Waiting for live chat votes.");
+    startUpdates();
+
+    clearTimeout(refreshTimer);
+
+    refreshTimer = setTimeout(() => {
+      status("Google access token may have expired. Reconnect to continue.");
+    }, 50 * 60 * 1000);
+
+  } catch (error) {
+    status(error.message);
+  }
 }
 
-function animateAction(a){
- if(!a||a.id===lastActionId)return;
- lastActionId=a.id;
- const attacker=a.attacker;
- const target=attacker==='chou'?'paquito':'chou';
- const attack=document.getElementById(attacker);
- const victim=document.getElementById(target);
- attack.classList.remove('attack-left','attack-right');
- victim.classList.remove('hit');
- void attack.offsetWidth;
- attack.classList.add(attacker==='chou'?'attack-left':'attack-right');
- victim.classList.add('hit');
- const effect=document.getElementById('effect');
- effect.textContent=a.type==='special'?'SPECIAL!':a.type==='critical'?'CRITICAL!':a.type==='rage'?'RAGE!':'POW!';
- effect.classList.remove('show');
- void effect.offsetWidth;
- effect.classList.add('show');
+function startUpdates() {
+  if (stateTimer) clearInterval(stateTimer);
+
+  updateState();
+  stateTimer = setInterval(updateState, 2000);
 }
 
-async function updateState(){
- try{
-  const r=await fetch(BACKEND+'/api/state');
-  const d=await r.json();
-  ['chou','paquito'].forEach(k=>{
-   document.getElementById(k+'Hp').textContent=d[k+'HP'].toLocaleString()+' HP';
-   document.getElementById(k+'Bar').style.width=Math.max(0,d[k+'HP']/10)+'%';
-   document.getElementById(k+'Votes').textContent=d[k+'Votes'];
-  });
-  document.getElementById('eventName').textContent=d.currentEvent||'THE BATTLE IS READY';
-  animateAction(d.lastAction);
-  const box=document.getElementById('winnerBox');
-  if(d.winner){
-   box.style.display='block';
-   document.getElementById('winnerText').textContent=d.winner+' WINS!';
-   if(lastWinner!==d.winner){lastWinner=d.winner;}
-  }else{box.style.display='none';lastWinner=null;}
-  if(d.error)status('YouTube issue: '+d.error);
-  else if(d.connected)status('Connected. Reading live chat votes.');
- }catch(e){status('Cannot reach battle server.');}
+function showImpact(action) {
+  const effect = document.getElementById("hitEffect");
+  const stage = document.getElementById("stage");
+
+  let label = "POW!";
+
+  if (action.type === "critical") label = "CRITICAL!";
+  if (action.type === "special") label = "SPECIAL!";
+  if (action.type === "rage") label = "RAGE!";
+
+  effect.textContent = label;
+  effect.classList.remove("show");
+  stage.classList.remove("shake");
+
+  void effect.offsetWidth;
+
+  effect.classList.add("show");
+  stage.classList.add("shake");
 }
 
-async function stopYouTube(){
- try{
-  await fetch(BACKEND+'/api/stop',{method:'POST'});
-  if(stateTimer)clearInterval(stateTimer);
-  clearTimeout(refreshTimer);
-  status('Disconnected.');
- }catch(e){status('Could not disconnect.');}
+async function updateState() {
+  try {
+    const response = await fetch(BACKEND + "/api/state");
+    const data = await response.json();
+
+    ["chou", "paquito"].forEach(key => {
+      const hp = data[key + "HP"];
+
+      document.getElementById(key + "Hp").textContent =
+        hp.toLocaleString() + " HP";
+
+      document.getElementById(key + "Bar").style.width =
+        Math.max(0, Math.min(100, hp / 10)) + "%";
+
+      document.getElementById(key + "Votes").textContent =
+        data[key + "Votes"];
+
+      document.getElementById(key + "Shield").textContent =
+        data[key + "Shield"]
+          ? key.toUpperCase() + " SHIELD: " + data[key + "Shield"]
+          : "";
+    });
+
+    document.getElementById("round").textContent =
+      "ROUND " + data.roundNumber;
+
+    document.getElementById("eventName").textContent =
+      data.currentEvent || "THE BATTLE IS READY";
+
+    if (data.lastAction && data.lastAction.id !== lastActionId) {
+      lastActionId = data.lastAction.id;
+      showImpact(data.lastAction);
+    }
+
+    const winnerBox = document.getElementById("winnerBox");
+
+    if (data.winner) {
+      winnerBox.style.display = "block";
+
+      document.getElementById("winnerText").textContent =
+        data.winner + " WINS!";
+
+      document.getElementById("battleMessage").textContent =
+        "ROUND COMPLETE";
+
+      if (lastWinner !== data.winner) {
+        lastWinner = data.winner;
+      }
+    } else {
+      winnerBox.style.display = "none";
+      lastWinner = null;
+      document.getElementById("battleMessage").textContent =
+        "VOTE TO ATTACK!";
+    }
+
+    if (data.error) {
+      status("YouTube connection issue: " + data.error);
+    } else if (data.connected) {
+      status("Connected. Waiting for live chat votes.");
+    }
+
+  } catch (error) {
+    status("Cannot reach battle server. Please try again.");
+  }
 }
 
-async function nextRound(){
- try{
-  const r=await fetch(BACKEND+'/api/next-round',{method:'POST'});
-  if(!r.ok)throw Error();
-  lastActionId=0;
-  await updateState();
- }catch(e){status('Could not start next round.');}
+async function stopYouTube() {
+  try {
+    await fetch(BACKEND + "/api/stop", { method: "POST" });
+
+    if (stateTimer) clearInterval(stateTimer);
+    clearTimeout(refreshTimer);
+
+    status("Disconnected.");
+
+  } catch (error) {
+    status("Could not disconnect.");
+  }
+}
+
+async function resetBattle() {
+  try {
+    const response = await fetch(BACKEND + "/api/reset", {
+      method: "POST"
+    });
+
+    if (!response.ok) throw new Error();
+
+    lastActionId = 0;
+    await updateState();
+
+  } catch (error) {
+    status("Could not reset the round.");
+  }
+}
+
+async function nextRound() {
+  try {
+    const response = await fetch(BACKEND + "/api/next-round", {
+      method: "POST"
+    });
+
+    if (!response.ok) throw new Error();
+
+    lastActionId = 0;
+    await updateState();
+
+  } catch (error) {
+    status("Could not start the next round.");
+  }
 }
 
 startUpdates();
