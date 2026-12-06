@@ -6,11 +6,92 @@ const { google } = require("googleapis");
 const app = express();
 const PORT = process.env.PORT || 10000;
 const FRONTEND_URL = "https://chou-paquito-battle-1.onrender.com";
-
-const VOTE_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+const VOTE_COOLDOWN_MS = 5 * 60 * 1000;
 
 app.use(cors({ origin: FRONTEND_URL }));
 app.use(express.json());
+
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
+const GOOGLE_REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN;
+
+function createOAuthClient() {
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REDIRECT_URI) {
+    throw new Error("Missing Google OAuth environment variables in Render.");
+  }
+
+  return new google.auth.OAuth2(
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
+    GOOGLE_REDIRECT_URI
+  );
+}
+
+// Start Google authorization
+app.get("/auth/google", (req, res) => {
+  try {
+    const auth = createOAuthClient();
+
+    const url = auth.generateAuthUrl({
+      access_type: "offline",
+      prompt: "consent",
+      scope: ["https://www.googleapis.com/auth/youtube.readonly"]
+    });
+
+    res.redirect(url);
+  } catch (error) {
+    res.status(500).send(error.message);
+  }
+});
+
+// Google authorization callback
+app.get("/auth/google/callback", async (req, res) => {
+  try {
+    if (req.query.error) {
+      return res.status(400).send(
+        `Google authorization failed: ${req.query.error}`
+      );
+    }
+
+    if (!req.query.code) {
+      return res.status(400).send(
+        "Google did not return an authorization code."
+      );
+    }
+
+    const auth = createOAuthClient();
+    const { tokens } = await auth.getToken(String(req.query.code));
+
+    if (!tokens.refresh_token) {
+      return res.status(400).send(
+        "Google did not return a refresh token. Try /auth/google again. If necessary, revoke this app's access in your Google Account, then authorize again."
+      );
+    }
+
+    res.type("html").send(`<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google authorization complete</title>
+</head>
+<body style="font-family:Arial,sans-serif;padding:24px;line-height:1.5">
+<h2>Google authorization complete</h2>
+<p>Copy this refresh token and add it to Render as GOOGLE_REFRESH_TOKEN.</p>
+<textarea id="token" readonly style="width:100%;height:130px;overflow-wrap:anywhere">${tokens.refresh_token}</textarea>
+<p>
+<button onclick="document.getElementById('token').select();document.execCommand('copy')">Copy refresh token</button>
+</p>
+<p><strong>Keep this token private. Do not put it in GitHub or send it in chat.</strong></p>
+</body>
+</html>`);
+  } catch (error) {
+    console.error("Google OAuth callback error:", error.message);
+    res.status(500).send(
+      "Google authorization failed. Check backend logs and try again."
+    );
+  }
+});
 
 let youtube = null;
 let liveChatId = null;
@@ -93,9 +174,9 @@ app.post("/api/connect", async (req, res) => {
   try {
     const { accessToken, videoId } = req.body;
 
-    if (!accessToken || !videoId) {
+    if (!videoId) {
       return res.status(400).json({
-        error: "Access token and YouTube video ID are required."
+        error: "YouTube video ID is required."
       });
     }
 
@@ -103,8 +184,25 @@ app.post("/api/connect", async (req, res) => {
     polling = false;
     connected = false;
 
-    const auth = new google.auth.OAuth2();
-    auth.setCredentials({ access_token: accessToken });
+    let auth;
+
+    if (GOOGLE_REFRESH_TOKEN) {
+      // Automatically refresh access tokens.
+      auth = createOAuthClient();
+      auth.setCredentials({
+        refresh_token: GOOGLE_REFRESH_TOKEN
+      });
+    } else if (accessToken) {
+      // Previous temporary-token method as fallback.
+      auth = new google.auth.OAuth2();
+      auth.setCredentials({
+        access_token: accessToken
+      });
+    } else {
+      return res.status(400).json({
+        error: "No Google refresh token configured. Complete /auth/google and add GOOGLE_REFRESH_TOKEN in Render."
+      });
+    }
 
     const newYoutube = google.youtube({
       version: "v3",
@@ -121,7 +219,7 @@ app.post("/api/connect", async (req, res) => {
 
     if (!newLiveChatId) {
       return res.status(400).json({
-        error: "No active live chat found. Make sure your livestream is live."
+        error: "No active live chat found. Make sure the livestream is live."
       });
     }
 
@@ -146,6 +244,7 @@ app.post("/api/connect", async (req, res) => {
 
   } catch (error) {
     lastError = error.message;
+    console.error("YouTube connection error:", error.message);
 
     res.status(500).json({
       error: error.message
@@ -237,11 +336,8 @@ function recordVote(item, command, attacker, target) {
 
   const now = Date.now();
   const lastVote = voterCooldowns.get(userId) || 0;
-  const timeSinceLastVote = now - lastVote;
 
-  if (timeSinceLastVote < VOTE_COOLDOWN_MS) {
-    return;
-  }
+  if (now - lastVote < VOTE_COOLDOWN_MS) return;
 
   voterCooldowns.set(userId, now);
 
@@ -325,8 +421,6 @@ function resetRound(nextRound = false) {
   battle = createBattle(round);
 
   // Keep voter cooldowns and YouTube page token.
-  // This prevents old chat messages being counted again.
-
   if (connected && youtube && liveChatId) {
     polling = true;
 
