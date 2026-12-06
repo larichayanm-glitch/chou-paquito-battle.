@@ -6,615 +6,210 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Chou vs Paquito Live Battle</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;
- background:radial-gradient(ellipse at top,#202b67,#080b1c 75%);
- color:white;
- font-family:Arial,system-ui,sans-serif;
+body{margin:0;background:#080716;color:white;font-family:Arial,system-ui,sans-serif}
+.stage{
+ width:100%;max-width:520px;aspect-ratio:9/16;margin:auto;
+ position:relative;overflow:hidden;
+ background:#171027 url("arena.jpg") center center/cover no-repeat;
 }
-main{
- width:100%;
- max-width:520px;
- min-height:100vh;
- margin:auto;
- padding:9px;
- overflow:hidden;
-}
-header{text-align:center;padding:8px 0 12px}
-.round{
- display:inline-block;
- background:#1b2450;
- border:1px solid #7586ed;
- border-radius:20px;
- padding:5px 18px;
- font-size:12px;
- font-weight:bold;
- color:#ffd166;
-}
-h1{
- font-size:clamp(27px,8vw,42px);
- margin:9px 0 3px;
- font-weight:1000;
- font-style:italic;
- text-shadow:0 0 18px #39d9ff88;
-}
-.sub{font-size:10px;letter-spacing:3px;color:#b9c8ef}
-
+.stage:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#08071655,transparent 25%,transparent 70%,#08071699);pointer-events:none}
+.top{position:absolute;z-index:2;top:2%;left:4%;right:4%;text-align:center}
+.live{position:absolute;left:0;top:0;background:#e72b46;padding:7px 12px;border-radius:8px;font-weight:900;font-size:12px}
+.brand{font-size:clamp(17px,5vw,27px);font-weight:1000;color:#ffdc91;text-shadow:0 2px 12px #ff9d27;letter-spacing:1px}
+.subtitle{font-size:9px;letter-spacing:3px;color:#ffe5b1;margin-top:3px}
+.hud{position:absolute;z-index:3;top:10%;left:3%;right:3%;display:grid;grid-template-columns:1fr 42px 1fr;align-items:center;gap:5px}
+.side{background:#101426d9;border:2px solid #e4ad4d;border-radius:12px;padding:7px;min-width:0}
+.side.red{border-color:#ff526b}
+.name{font-weight:1000;font-size:clamp(13px,4vw,19px);text-align:center}
+.hptext{text-align:center;font-size:11px;margin:5px 0}
+.track{height:12px;border-radius:20px;background:#080b16;overflow:hidden;border:1px solid #ffffff55}
+.bar{height:100%;width:100%;background:linear-gradient(90deg,#00b957,#b7ff5c);transition:width .5s}
+.red .bar{background:linear-gradient(90deg,#ff294b,#ff9b42)}
+.vs{text-align:center;font-size:27px;font-weight:1000;color:#ffd66c;text-shadow:0 0 15px #ff9d24}
 .arena{
- position:relative;
- height:390px;
- border:2px solid #596ec9;
- border-radius:17px;
- overflow:hidden;
- background:
- radial-gradient(ellipse at center,#354b83 0%,#151d45 55%,#080d24 100%);
- box-shadow:0 0 22px #387eff55,inset 0 0 35px #0008;
+ position:absolute;z-index:1;left:0;right:0;top:23%;height:48%;
+ display:flex;align-items:flex-end;justify-content:space-around;
+ padding:0 1% 3%;
 }
-.arena:before{
- content:"";
- position:absolute;
- left:0;right:0;bottom:0;
- height:95px;
- background:linear-gradient(0deg,#111c3c,#253c66 60%,transparent);
- border-top:2px solid #7388d5;
-}
-.floor{
- position:absolute;
- bottom:12px;
- left:5%;
- width:90%;
- height:60px;
- border:2px solid #657bb7;
- border-radius:50%;
- opacity:.55;
- box-shadow:0 0 18px #3a8bff;
-}
-.fighter{
- position:absolute;
- bottom:12px;
- width:53%;
- height:340px;
- display:flex;
- justify-content:center;
- align-items:flex-end;
- z-index:2;
- transition:transform .22s ease;
-}
-.fighter.chou{left:-2%}
-.fighter.paquito{right:-2%}
-.fighter img{
- width:100%;
- height:100%;
- object-fit:contain;
- object-position:center bottom;
- filter:drop-shadow(0 8px 8px #0009);
-}
-.fighter.chou img{transform:scaleX(1)}
-.fighter.paquito img{transform:scaleX(-1)}
-
-.fighter.idle{
- animation:idle 1.8s ease-in-out infinite;
-}
-@keyframes idle{
- 0%,100%{translate:0 0}
- 50%{translate:0 -5px}
-}
-.fighter.chou.attack{
- animation:chouAttack .65s ease;
-}
-.fighter.paquito.attack{
- animation:paquitoAttack .65s ease;
-}
-@keyframes chouAttack{
- 0%{transform:translateX(0)}
- 35%{transform:translateX(85px) scale(1.06)}
- 65%{transform:translateX(65px) rotate(-5deg)}
- 100%{transform:translateX(0)}
-}
-@keyframes paquitoAttack{
- 0%{transform:translateX(0)}
- 35%{transform:translateX(-85px) scale(1.06)}
- 65%{transform:translateX(-65px) rotate(5deg)}
- 100%{transform:translateX(0)}
-}
-.fighter.hit{
- animation:hit .4s ease;
-}
-@keyframes hit{
- 0%,100%{filter:none}
- 25%{filter:brightness(2) sepia(1) saturate(4);transform:translateX(-12px)}
- 60%{filter:brightness(1.8)}
-}
-.versus{
- position:absolute;
- z-index:5;
- top:43%;
- left:50%;
- transform:translate(-50%,-50%);
- font-size:25px;
- font-weight:1000;
- font-style:italic;
- color:#ffd166;
- text-shadow:0 0 12px #ffb000;
-}
-.actionText{
- position:absolute;
- z-index:8;
- left:50%;
- top:38%;
- transform:translate(-50%,-50%);
- font-size:27px;
- font-weight:1000;
- font-style:italic;
- color:#fff;
- text-shadow:0 0 15px #ffb000;
- pointer-events:none;
- opacity:0;
- white-space:nowrap;
-}
-.actionText.show{animation:actionPop .85s ease}
-@keyframes actionPop{
- 0%{opacity:0;scale:.5}
- 25%{opacity:1;scale:1.25}
- 75%{opacity:1;scale:1}
- 100%{opacity:0;scale:.8;translate:0 -35px}
-}
-
-.hpArea{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:8px;
- margin-top:10px;
-}
-.fighterCard{
- padding:10px;
- border:1px solid #358dca;
- background:linear-gradient(145deg,#132b53,#10152d);
- border-radius:12px;
- min-width:0;
-}
-.fighterCard.p{
- border-color:#b64065;
- background:linear-gradient(145deg,#4a192f,#1d122b);
-}
-.fighterName{
- font-size:17px;
- font-weight:1000;
- color:#45d9ff;
-}
-.fighterCard.p .fighterName{color:#ff819c}
-.hpText{
- font-size:12px;
- font-weight:bold;
- margin:6px 0;
-}
-.track{
- height:15px;
- background:#070d20;
- border-radius:20px;
- overflow:hidden;
- border:1px solid #7584bd;
-}
-.bar{
- height:100%;
- width:100%;
- background:linear-gradient(90deg,#14aaff,#60ffe0);
- transition:width .45s;
-}
-.p .bar{background:linear-gradient(90deg,#ff315f,#ffb15b)}
-.stats{
- display:flex;
- justify-content:space-between;
- font-size:10px;
- margin-top:7px;
- color:#d6e2ff;
-}
-.shield{font-size:10px;color:#8eeaff;margin-top:5px}
-
-.event{
- margin-top:10px;
- text-align:center;
- padding:10px;
- border:1px solid #986bdf;
- border-radius:10px;
- background:linear-gradient(90deg,#40205f,#192d65);
-}
-.event strong{color:#ffd166;font-size:15px}
-.small{font-size:10px;color:#c5d1ee;line-height:1.5}
-
-.columns{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:8px;
-}
-.panel{
- background:#111832;
- border:1px solid #344477;
- border-radius:11px;
- padding:11px;
- margin-top:9px;
- min-width:0;
-}
-.panel h3{
- margin:0 0 9px;
- color:#ffd166;
- font-size:12px;
- letter-spacing:1px;
-}
-.commands{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:7px;
-}
-.command{
- text-align:center;
- padding:10px 3px;
- border-radius:8px;
- background:#122c50;
- color:#39d9ff;
- font-weight:900;
- font-size:12px;
- border:1px solid #287eb8;
-}
-.command.p{
- background:#3c1a2b;
- color:#ff8ca5;
- border-color:#a83e61;
-}
-input{
- width:100%;
- padding:11px;
- background:#080d20;
- color:white;
- border:1px solid #53618d;
- border-radius:8px;
- margin:5px 0;
-}
-button{
- width:100%;
- padding:11px;
- border:0;
- border-radius:8px;
- margin-top:7px;
- background:linear-gradient(90deg,#147fe0,#3cbbff);
- color:white;
- font-weight:900;
-}
-.stop{background:#a62c4b}
-.reset{background:#80551b}
-.status{
- color:#ffd166;
- font-size:11px;
- line-height:1.5;
- overflow-wrap:anywhere;
-}
-ol{padding-left:19px;margin:0;font-size:11px}
-li{margin-bottom:5px}
-.feed{font-size:11px;display:grid;gap:5px}
-.feed div{background:#0b1128;padding:6px;border-radius:6px;overflow-wrap:anywhere}
-.winner{
- display:none;
- text-align:center;
- padding:15px;
- border:2px solid #ffd166;
- border-radius:12px;
- background:#382817;
- margin-top:10px;
- animation:pulse 1s infinite alternate;
-}
-.winner h2{color:#ffd166;margin:0;font-size:26px}
-@keyframes pulse{to{box-shadow:0 0 24px #ffd166aa}}
-
-@media(max-width:360px){
- .arena{height:340px}
- .fighter{height:295px}
- main{padding:6px}
-}
+.fighter{width:49%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 12px #000b);transition:transform .22s}
+#chou{transform-origin:bottom center}
+#paquito{transform-origin:bottom center}
+.attack-left{animation:leftAttack .48s ease}
+.attack-right{animation:rightAttack .48s ease}
+.hit{animation:hit .35s ease}
+@keyframes leftAttack{0%{transform:translateX(0)}45%{transform:translateX(35px) rotate(5deg)}100%{transform:translateX(0)}}
+@keyframes rightAttack{0%{transform:translateX(0)}45%{transform:translateX(-35px) rotate(-5deg)}100%{transform:translateX(0)}}
+@keyframes hit{0%,100%{filter:brightness(1)}35%{filter:brightness(3) drop-shadow(0 0 18px red);transform:translateX(12px)}}
+.effect{position:absolute;z-index:5;top:42%;left:50%;transform:translate(-50%,-50%) scale(.5);font-size:clamp(24px,8vw,44px);font-weight:1000;color:#ffe477;text-shadow:0 0 20px #ff3d26;opacity:0;pointer-events:none}
+.effect.show{animation:pop .7s ease}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+.battleinfo{position:absolute;z-index:3;top:69%;left:5%;right:5%;text-align:center}
+.event{font-weight:1000;color:#ffdc8a;font-size:12px;text-shadow:0 0 10px #ff9c24}
+.prompt{margin-top:8px;font-weight:1000;font-size:clamp(19px,5vw,26px);color:#fff0c9;text-shadow:0 2px 12px #ff9c24}
+.votes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.vote{border:2px solid #37aaff;border-radius:12px;padding:12px 4px;background:linear-gradient(140deg,#092c68dd,#07142de8);box-shadow:0 0 15px #168cff88;font-weight:1000;font-size:clamp(14px,4vw,20px)}
+.vote.red{border-color:#ff4c65;background:linear-gradient(140deg,#661329dd,#210a1ae8);box-shadow:0 0 15px #ff315988}
+.vote small{display:block;font-size:10px;margin-top:4px;letter-spacing:1px}
+.instructions{margin-top:12px;background:#090d20dc;border:1px solid #e4b65b;border-radius:10px;padding:9px;font-size:12px;font-weight:800}
+.instructions b{color:#ffdc79}
+.bottom{position:absolute;z-index:3;bottom:2%;left:4%;right:4%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mini{background:#080d20df;border:1px solid #d5a84f;border-radius:9px;padding:8px;text-align:center;font-size:11px}
+.mini strong{display:block;color:#ffdc85;font-size:17px}
+.winner{display:none;position:absolute;z-index:8;inset:35% 5% auto;background:#100d20f2;border:2px solid #ffda78;border-radius:18px;padding:22px;text-align:center;box-shadow:0 0 35px #ffbd4c}
+.winner h2{color:#ffdf8b;font-size:30px;margin:0 0 8px}
+.connection{max-width:520px;margin:12px auto;padding:12px;background:#11182c;color:white;border:1px solid #56617c;border-radius:12px}
+input,button{width:100%;padding:12px;border-radius:8px;border:0;margin-top:7px}
+input{background:#080d20;color:white;border:1px solid #58678b}
+button{background:#167ed2;color:white;font-weight:900}
+.status{font-size:12px;color:#ffe08b;overflow-wrap:anywhere}
+@media(max-width:360px){.battleinfo{top:68%}.arena{top:24%;height:45%}}
 </style>
 </head>
-
 <body>
-<main>
 
-<header>
- <div class="round" id="round">ROUND 1</div>
- <h1>CHOU <span style="color:#ffd166">VS</span> PAQUITO</h1>
- <div class="sub">MLBB LIVE ARCADE SHOWDOWN</div>
-</header>
-
-<div class="arena">
- <div class="floor"></div>
-
- <div class="fighter chou idle" id="chouFighter">
-  <img src="chou.jpg" alt="Chou">
+<div class="stage">
+ <div class="top">
+  <div class="live">● LIVE BATTLE</div>
+  <div class="brand">MOBILE LEGENDS</div>
+  <div class="subtitle">BANG BANG • ARENA SHOWDOWN</div>
  </div>
 
- <div class="fighter paquito idle" id="paquitoFighter">
-  <img src="paquito.jpg" alt="Paquito">
- </div>
-
- <div class="versus">VS</div>
- <div class="actionText" id="actionText">ATTACK!</div>
-</div>
-
-<div class="hpArea">
- <div class="fighterCard">
-  <div class="fighterName">CHOU</div>
-  <div class="hpText" id="chouHp">1,000 / 1,000 HP</div>
-  <div class="track"><div class="bar" id="chouBar"></div></div>
-  <div class="stats">
-   <span id="chouVotes">Votes: 0</span>
-   <span id="chouSpecials">Specials: 0</span>
+ <div class="hud">
+  <div class="side">
+   <div class="name">CHOU</div>
+   <div class="hptext" id="chouHp">1,000 HP</div>
+   <div class="track"><div class="bar" id="chouBar"></div></div>
   </div>
-  <div class="shield" id="chouShield"></div>
- </div>
-
- <div class="fighterCard p">
-  <div class="fighterName">PAQUITO</div>
-  <div class="hpText" id="paquitoHp">1,000 / 1,000 HP</div>
-  <div class="track"><div class="bar" id="paquitoBar"></div></div>
-  <div class="stats">
-   <span id="paquitoVotes">Votes: 0</span>
-   <span id="paquitoSpecials">Specials: 0</span>
+  <div class="vs">VS</div>
+  <div class="side red">
+   <div class="name">PAQUITO</div>
+   <div class="hptext" id="paquitoHp">1,000 HP</div>
+   <div class="track"><div class="bar" id="paquitoBar"></div></div>
   </div>
-  <div class="shield" id="paquitoShield"></div>
+ </div>
+
+ <div class="arena">
+  <img id="chou" class="fighter" src="chou.jpg" alt="Chou">
+  <img id="paquito" class="fighter" src="paquito.jpg" alt="Paquito">
+ </div>
+
+ <div class="effect" id="effect">POW!</div>
+
+ <div class="battleinfo">
+  <div class="event" id="eventName">THE BATTLE IS READY</div>
+  <div class="prompt">VOTE TO ATTACK!</div>
+  <div class="votes">
+   <div class="vote">⚡ CHOU<small>TYPE !CHOU</small></div>
+   <div class="vote red">🥊 PAQUITO<small>TYPE !PAQUITO</small></div>
+  </div>
+  <div class="instructions">TYPE <b>!CHOU</b> OR <b>!PAQUITO</b> IN YOUTUBE LIVE CHAT</div>
+ </div>
+
+ <div class="bottom">
+  <div class="mini">CHOU VOTES<strong id="chouVotes">0</strong></div>
+  <div class="mini">PAQUITO VOTES<strong id="paquitoVotes">0</strong></div>
+ </div>
+
+ <div class="winner" id="winnerBox">
+  <h2 id="winnerText">CHOU WINS!</h2>
+  <div>ROUND COMPLETE</div>
+  <button onclick="nextRound()">NEXT ROUND</button>
  </div>
 </div>
 
-<div class="event">
- <div class="small">LIVE ARCADE EVENT</div>
- <strong id="eventName">WAITING FOR A RANDOM EVENT</strong>
- <div class="small" id="eventTimer">Surprise events can activate during battle.</div>
-</div>
-
-<div class="winner" id="winnerBox">
- <h2 id="winnerText">CHOU WINS!</h2>
- <div class="small">ROUND COMPLETE</div>
- <button onclick="nextRound()">START NEXT ROUND</button>
-</div>
-
-<section class="panel">
- <h3>YOUTUBE LIVE CONNECTION</h3>
- <p class="small">Enter the video ID of your active YouTube livestream.</p>
- <input id="videoId" placeholder="YouTube livestream video ID">
+<div class="connection">
+ <strong>YOUTUBE LIVE CONNECTION</strong>
+ <input id="videoId" placeholder="Enter active livestream video ID">
  <button onclick="connectYouTube()">CONNECT YOUTUBE LIVE</button>
- <button class="stop" onclick="stopYouTube()">DISCONNECT</button>
- <p class="status" id="connectionStatus">Not connected.</p>
-</section>
-
-<section class="panel">
- <h3>VOTE IN LIVE CHAT</h3>
- <div class="commands">
-  <div class="command">!CHOU</div>
-  <div class="command p">!PAQUITO</div>
- </div>
- <p class="small">
-  Vote once every 5 minutes. Each accepted vote deals damage.
-  Your cooldown continues across rounds.
-  Every 100 votes triggers a special attack.
- </p>
-</section>
-
-<div class="columns">
- <section class="panel">
-  <h3>TOP VOTERS</h3>
-  <ol id="leaderboard"><li>Waiting for votes...</li></ol>
- </section>
-
- <section class="panel">
-  <h3>LIVE CHAT ACTIONS</h3>
-  <div class="feed" id="feed">
-   <div>Battle activity appears here.</div>
-  </div>
- </section>
+ <button onclick="stopYouTube()" style="background:#a52c48">DISCONNECT</button>
+ <div class="status" id="connectionStatus">Not connected.</div>
 </div>
-
-<section class="panel">
- <h3>ARCADE CONTROLS</h3>
- <p class="small">Reset the round without disconnecting YouTube.</p>
- <button class="reset" onclick="resetBattle()">RESET ROUND</button>
-</section>
-
-</main>
 
 <script>
 const BACKEND='https://chou-paquito-battle-1-to-chou-paquito.onrender.com';
 const CLIENT_ID='833685924332-t7fnojd5ps29h0s8tplqs7pjlunepk9j.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/youtube.readonly';
+let stateTimer=null,refreshTimer=null,lastActionId=0,lastWinner=null;
 
-let stateTimer=null;
-let refreshTimer=null;
-let lastWinner=null;
-let lastActionId=0;
-let animationTimeout=null;
-
-function status(t){
- document.getElementById('connectionStatus').textContent=t;
-}
-
-function showAction(text){
- const el=document.getElementById('actionText');
- el.textContent=text;
- el.classList.remove('show');
- void el.offsetWidth;
- el.classList.add('show');
-}
-
-function animateAction(action){
- if(!action || action.id===lastActionId)return;
-
- lastActionId=action.id;
-
- const attacker=document.getElementById(action.attacker+'Fighter');
- const defender=document.getElementById(
-  (action.attacker==='chou'?'paquito':'chou')+'Fighter'
- );
-
- if(!attacker || !defender)return;
-
- attacker.classList.remove('attack');
- defender.classList.remove('hit');
-
- void attacker.offsetWidth;
-
- attacker.classList.add('attack');
- defender.classList.add('hit');
-
- let label='ATTACK!';
- if(action.type==='critical')label='CRITICAL HIT!';
- if(action.type==='special')label='SPECIAL ATTACK!';
- if(action.type==='rage')label='RAGE ATTACK!';
-
- showAction(label);
-
- clearTimeout(animationTimeout);
- animationTimeout=setTimeout(()=>{
-  attacker.classList.remove('attack');
-  defender.classList.remove('hit');
- },800);
-}
+function status(t){document.getElementById('connectionStatus').textContent=t;}
 
 function connectYouTube(){
  const videoId=document.getElementById('videoId').value.trim();
-
- if(!videoId){
-  status('Enter your livestream video ID first.');
-  return;
- }
-
- if(!window.google || !google.accounts){
-  status('Google sign-in is loading. Try again shortly.');
-  return;
- }
-
+ if(!videoId){status('Enter your livestream video ID first.');return;}
+ if(!window.google||!google.accounts){status('Google sign-in is loading. Try again shortly.');return;}
  const client=google.accounts.oauth2.initTokenClient({
-  client_id:CLIENT_ID,
-  scope:SCOPE,
+  client_id:CLIENT_ID,scope:SCOPE,
   callback:async r=>{
-   if(r.error || !r.access_token){
-    status('Google authorization failed: '+(r.error||'No access token.'));
-    return;
-   }
+   if(r.error||!r.access_token){status('Google authorization failed.');return;}
    await connectBackend(r.access_token,videoId);
   }
  });
-
  client.requestAccessToken({prompt:'consent'});
 }
 
 async function connectBackend(accessToken,videoId){
  try{
   status('Connecting to YouTube live chat...');
-
   const r=await fetch(BACKEND+'/api/connect',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
+   method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({accessToken,videoId})
   });
-
   const d=await r.json();
   if(!r.ok)throw Error(d.error||'Connection failed.');
-
   status('Connected. Reading live chat votes.');
   startUpdates();
-
   clearTimeout(refreshTimer);
-  refreshTimer=setTimeout(()=>{
-   status('Google access token may have expired. Reconnect to continue voting.');
-  },50*60*1000);
-
- }catch(e){
-  status(e.message);
- }
+  refreshTimer=setTimeout(()=>status('Access token may have expired. Reconnect.'),50*60*1000);
+ }catch(e){status(e.message);}
 }
 
 function startUpdates(){
  if(stateTimer)clearInterval(stateTimer);
  updateState();
- stateTimer=setInterval(updateState,1500);
+ stateTimer=setInterval(updateState,2000);
+}
+
+function animateAction(a){
+ if(!a||a.id===lastActionId)return;
+ lastActionId=a.id;
+ const attacker=a.attacker;
+ const target=attacker==='chou'?'paquito':'chou';
+ const attack=document.getElementById(attacker);
+ const victim=document.getElementById(target);
+ attack.classList.remove('attack-left','attack-right');
+ victim.classList.remove('hit');
+ void attack.offsetWidth;
+ attack.classList.add(attacker==='chou'?'attack-left':'attack-right');
+ victim.classList.add('hit');
+ const effect=document.getElementById('effect');
+ effect.textContent=a.type==='special'?'SPECIAL!':a.type==='critical'?'CRITICAL!':a.type==='rage'?'RAGE!':'POW!';
+ effect.classList.remove('show');
+ void effect.offsetWidth;
+ effect.classList.add('show');
 }
 
 async function updateState(){
  try{
   const r=await fetch(BACKEND+'/api/state');
   const d=await r.json();
-
   ['chou','paquito'].forEach(k=>{
-   document.getElementById(k+'Hp').textContent=
-    d[k+'HP'].toLocaleString()+' / 1,000 HP';
-
-   document.getElementById(k+'Bar').style.width=
-    Math.max(0,d[k+'HP']/10)+'%';
-
-   document.getElementById(k+'Votes').textContent=
-    'Votes: '+d[k+'Votes'];
-
-   document.getElementById(k+'Specials').textContent=
-    'Specials: '+d[k+'Specials'];
-
-   document.getElementById(k+'Shield').textContent=
-    d[k+'Shield']?'SHIELD: '+d[k+'Shield']:'';
+   document.getElementById(k+'Hp').textContent=d[k+'HP'].toLocaleString()+' HP';
+   document.getElementById(k+'Bar').style.width=Math.max(0,d[k+'HP']/10)+'%';
+   document.getElementById(k+'Votes').textContent=d[k+'Votes'];
   });
-
-  document.getElementById('round').textContent='ROUND '+d.roundNumber;
-  document.getElementById('eventName').textContent=
-   d.currentEvent||'WAITING FOR A RANDOM EVENT';
-
-  document.getElementById('eventTimer').textContent=
-   d.currentEvent?'Special event is active!':'Surprise events can activate during battle.';
-
-  if(d.lastAction)animateAction(d.lastAction);
-
+  document.getElementById('eventName').textContent=d.currentEvent||'THE BATTLE IS READY';
+  animateAction(d.lastAction);
   const box=document.getElementById('winnerBox');
-
   if(d.winner){
    box.style.display='block';
    document.getElementById('winnerText').textContent=d.winner+' WINS!';
-
-   if(lastWinner!==d.winner){
-    lastWinner=d.winner;
-    box.scrollIntoView({behavior:'smooth',block:'center'});
-   }
-  }else{
-   box.style.display='none';
-   lastWinner=null;
-  }
-
-  const lb=document.getElementById('leaderboard');
-  lb.innerHTML='';
-
-  if(d.leaderboard?.length){
-   d.leaderboard.forEach(v=>{
-    const li=document.createElement('li');
-    li.textContent=v.name+' — '+v.score+' votes';
-    lb.appendChild(li);
-   });
-  }else{
-   lb.innerHTML='<li>Waiting for votes...</li>';
-  }
-
-  const f=document.getElementById('feed');
-  f.innerHTML='';
-
-  if(d.recentMessages?.length){
-   d.recentMessages.forEach(m=>{
-    const x=document.createElement('div');
-    x.textContent=m.name+' voted '+m.command;
-    f.appendChild(x);
-   });
-  }else{
-   f.innerHTML='<div>Battle activity appears here.</div>';
-  }
-
-  if(d.error)status('YouTube connection issue: '+d.error);
+   if(lastWinner!==d.winner){lastWinner=d.winner;}
+  }else{box.style.display='none';lastWinner=null;}
+  if(d.error)status('YouTube issue: '+d.error);
   else if(d.connected)status('Connected. Reading live chat votes.');
-
- }catch(e){
-  status('Cannot reach battle server.');
- }
+ }catch(e){status('Cannot reach battle server.');}
 }
 
 async function stopYouTube(){
@@ -623,20 +218,7 @@ async function stopYouTube(){
   if(stateTimer)clearInterval(stateTimer);
   clearTimeout(refreshTimer);
   status('Disconnected.');
- }catch(e){
-  status('Could not disconnect.');
- }
-}
-
-async function resetBattle(){
- try{
-  const r=await fetch(BACKEND+'/api/reset',{method:'POST'});
-  if(!r.ok)throw Error();
-  lastActionId=0;
-  await updateState();
- }catch(e){
-  status('Could not reset round.');
- }
+ }catch(e){status('Could not disconnect.');}
 }
 
 async function nextRound(){
@@ -645,9 +227,7 @@ async function nextRound(){
   if(!r.ok)throw Error();
   lastActionId=0;
   await updateState();
- }catch(e){
-  status('Could not start next round.');
- }
+ }catch(e){status('Could not start next round.');}
 }
 
 startUpdates();
